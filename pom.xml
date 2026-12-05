@@ -70,6 +70,16 @@
         </dependencies>
     </dependencyManagement>
 
+    <!-- Every module gets JUnit 5: the surefire groups/excludedGroups tier selection needs it on the test
+         classpath, even in a module whose tests have not been written yet. -->
+    <dependencies>
+        <dependency>
+            <groupId>org.junit.jupiter</groupId>
+            <artifactId>junit-jupiter</artifactId>
+            <scope>test</scope>
+        </dependency>
+    </dependencies>
+
     <build>
         <pluginManagement>
             <plugins>

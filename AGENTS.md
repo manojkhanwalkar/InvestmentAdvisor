@@ -29,7 +29,7 @@ current (WR-1).
 ./mvnw verify -PuiTest           # browser tests (Chromium)
 python3 scripts/trace_check.py   # traceability check (WR-1)
 python3 -m unittest discover -s scripts/tests
-.github/scripts/coverage.sh 95   # project line coverage gate, after verify
+python3 scripts/coverage_gate.py # project line coverage gate (95%), after verify
 ```
 
 ## Layout

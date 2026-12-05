@@ -79,6 +79,69 @@ class TraceCheckTest(unittest.TestCase):
         self.write_matrix("")
         self.assertEqual(trace_check.check(self.root), ["no requirement IDs found in docs/spec/*.md"])
 
+    def write_test_class(self, body: str) -> None:
+        path = self.root / "orchestrator" / "src" / "test" / "java" / "com" / "x" / "BarTest.java"
+        path.write_text(body, encoding="utf-8")
+
+    def matrix_naming(self, reference: str) -> list[str]:
+        self.write_matrix(f"| REG-1 | x | {reference} | done |\n| ORC-8 | | | planned |\n| TST-4 | | | planned |\n")
+        return trace_check.check(self.root)
+
+    def test_commented_out_and_unannotated_methods_are_not_tests(self):
+        self.write_test_class("""class BarTest {
+            // @Test void removed() {}
+            /* @Test
+               void blockRemoved() {} */
+            private void helper() {}
+            @Test void real() {}
+        }""")
+        for method in ("removed", "blockRemoved", "helper"):
+            self.assertTrue(self.matrix_naming(f"com.x.BarTest#{method}"), method)
+        self.assertEqual(self.matrix_naming("com.x.BarTest#real"), [])
+
+    def test_annotated_variants_nested_classes_and_factories_are_tests(self):
+        self.write_test_class("""class BarTest {
+            @ParameterizedTest
+            @ValueSource(strings = {"a", "b"})
+            public void param(String s) {}
+            @org.junit.jupiter.api.Tag("REQ-ORC-8") @RepeatedTest(3) void repeated() {}
+            @TestFactory Stream<DynamicTest> dyn() { return Stream.empty(); }
+            @Nested class Inner { @Test void inner() {} }
+        }""")
+        for reference in ("com.x.BarTest#param", "com.x.BarTest#repeated", "com.x.BarTest#dyn",
+                          "com.x.BarTest.Inner#inner", "com.x.BarTest$Inner#inner"):
+            self.assertEqual(self.matrix_naming(reference), [], reference)
+        self.assertTrue(self.matrix_naming("com.x.BarTest#bad name"))
+
+    def test_js_reference_must_match_a_whole_test_name(self):
+        (self.root / "ui" / "more.test.js").write_text(
+            "it(\"opens\", () => {});\n// test('hidden', () => {});\nconst t = 'banner';", encoding="utf-8")
+        self.assertEqual(self.matrix_naming("js: ui/more.test.js#opens"), [])
+        self.assertTrue(self.matrix_naming("js: ui/more.test.js#hidden"))
+        self.assertTrue(self.matrix_naming("js: ui/app.test.js#banner"))
+        self.assertTrue(self.matrix_naming("js: ui/app.test.js#"))
+
+    def test_paths_outside_the_repository_are_rejected(self):
+        outside = Path(self.tmp.name).parent / "outside-trace.md"
+        outside.write_text("x", encoding="utf-8")
+        self.addCleanup(outside.unlink)
+        self.assertTrue(self.matrix_naming("doc: ../outside-trace.md"))
+        self.assertTrue(self.matrix_naming(f"doc: {outside}"))
+        self.assertTrue(self.matrix_naming("js: ../outside-trace.md#x"))
+
+    def test_duplicate_rows_fail(self):
+        self.write_matrix("| REG-1 | | | planned |\n| REG-1 | | | planned |\n"
+                          "| ORC-8 | | | planned |\n| TST-4 | | | planned |\n")
+        errors = trace_check.check(self.root)
+        self.assertEqual(1, len(errors), errors)
+        self.assertIn("REG-1 already has a row (line 3)", errors[0])
+
+    def test_wrong_table_header_fails(self):
+        (self.root / "docs" / "traceability.md").write_text(
+            "| ReqID | Verification | Implementation | Status |\n|---|---|---|---|\n| REG-1 | | | planned |\n",
+            encoding="utf-8")
+        self.assertIn("table header", trace_check.check(self.root)[0])
+
     def test_sort_key_orders_by_prefix_then_number(self):
         ids = ["V2-1", "REG-10", "REG-2", "C-3", "REV-4a"]
         self.assertEqual(sorted(ids, key=trace_check.sort_key), ["REG-2", "REG-10", "C-3", "REV-4a", "V2-1"])

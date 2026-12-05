@@ -62,7 +62,7 @@ jobs:
       - name: Build and run the test and integrationTest tiers
         run: ./mvnw -B -ntp verify -PintegrationTest
       - name: Coverage (target 95%)
-        run: .github/scripts/coverage.sh 95
+        run: python3 scripts/coverage_gate.py --target 95
       - name: Upload test reports
         if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
@@ -76,7 +76,7 @@ jobs:
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: coverage-reports
-          path: "**/target/site/jacoco/"
+          path: e2e-tests/target/site/jacoco-aggregate/
           retention-days: 7
           if-no-files-found: ignore
 
@@ -93,6 +93,8 @@ jobs:
           distribution: temurin
           java-version: ${{ env.JAVA_VERSION }}
           cache: maven
+      # The browser tests (TST-3) arrive in Phase 3, with a pinned Playwright Chromium install step here.
+      # Until then this tier runs no tests.
       - name: Build and run the uiTest tier
         run: ./mvnw -B -ntp verify -PuiTest
       - name: Upload test reports
@@ -112,8 +114,8 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           persist-credentials: false
-      - name: Install coverage for the script tests
-        run: python3 -m pip install --user coverage==7.6.1
+      - name: Install the script test tools
+        run: python3 -m pip install --user --require-hashes -r scripts/requirements-dev.txt
       - name: Script unit tests (coverage target 95%)
         run: |
           python3 -m coverage run --source=scripts --omit='scripts/tests/*' -m unittest discover -s scripts/tests

@@ -52,6 +52,10 @@ def sort_key(req_id: str) -> tuple[int, int, str]:
     return (PREFIX_ORDER.index(prefix), int(number.group(0)) if number else 0, rest)
 
 
+def normalise(line: str) -> str:
+    return "|".join(cell.strip() for cell in line.strip().strip("|").split("|"))
+
+
 def parse_rows(text: str) -> list[Row]:
     rows = []
     for lineno, line in enumerate(text.splitlines(), start=1):
@@ -65,23 +69,51 @@ def parse_rows(text: str) -> list[Row]:
     return rows
 
 
+TEST_ANNOTATIONS = r"@(?:Test|ParameterizedTest|RepeatedTest|TestFactory|TestTemplate)\b"
+COMMENTS = re.compile(r"//[^\n]*|/\*.*?\*/", re.DOTALL)
+
+
+def strip_comments(source: str) -> str:
+    return COMMENTS.sub(" ", source)
+
+
 def java_test_exists(root: Path, reference: str) -> bool:
+    """`FQN#method` names a JUnit test method: annotated, not commented out. A nested test class may
+    be written `Outer.Inner` or `Outer$Inner`; the method is searched in the top-level class file."""
     fqn, _, method = reference.partition("#")
-    if not fqn or not method or not re.fullmatch(r"[A-Za-z_][\w.]*", fqn):
+    if not fqn or not re.fullmatch(r"[A-Za-z_]\w*", method) or not re.fullmatch(r"[A-Za-z_][\w.$]*", fqn):
         return False
-    relative = Path(*fqn.split(".")).with_suffix(".java")
-    method_decl = re.compile(r"\bvoid\s+" + re.escape(method) + r"\s*\(")
+    parts = fqn.replace("$", ".").split(".")
+    declaration = re.compile(
+        TEST_ANNOTATIONS + r"(?:\([^)]*\))?"            # the test annotation and its arguments
+        r"(?:\s*@[\w.]+(?:\([^)]*\))?)*\s*"          # other annotations
+        r"(?:(?:public|protected|private|static|final|abstract)\s+)*"
+        r"[\w<>\[\],.?\s]*?\b" + re.escape(method) + r"\s*\(")
     for source_set in root.glob("*/src/test/java"):
-        candidate = source_set / relative
-        if candidate.is_file() and method_decl.search(candidate.read_text(encoding="utf-8")):
-            return True
+        # Try the longest package-qualified prefix first: com.x.Outer.Inner -> com/x/Outer.java.
+        for end in range(len(parts), 0, -1):
+            candidate = source_set / Path(*parts[:end]).with_suffix(".java")
+            if candidate.is_file():
+                if declaration.search(strip_comments(candidate.read_text(encoding="utf-8"))):
+                    return True
+                break
     return False
 
 
+def inside(root: Path, value: str) -> Path | None:
+    """The repository file a reference names, or None when it would leave the repository."""
+    path = (root / value).resolve()
+    return path if path.is_relative_to(root.resolve()) else None
+
+
 def js_test_exists(root: Path, reference: str) -> bool:
+    """`js: <path>#<name>` names a `test('<name>', …)` or `it('<name>', …)` call in that file."""
     path, _, name = reference.partition("#")
-    file = root / path.strip()
-    return bool(name.strip()) and file.is_file() and name.strip() in file.read_text(encoding="utf-8")
+    file = inside(root, path.strip())
+    if not name.strip() or file is None or not file.is_file():
+        return False
+    call = re.compile(r"\b(?:test|it)\s*\(\s*(['\"`])" + re.escape(name.strip()) + r"\1")
+    return bool(call.search(strip_comments(file.read_text(encoding="utf-8"))))
 
 
 def verification_errors(root: Path, row: Row) -> list[str]:
@@ -93,7 +125,8 @@ def verification_errors(root: Path, row: Row) -> list[str]:
         entry = entry.strip("`")
         kind, sep, value = entry.partition(":")
         if sep and kind.strip() in ("inspection", "doc"):
-            if not (root / value.strip().strip("`")).is_file():
+            file = inside(root, value.strip().strip("`"))
+            if file is None or not file.is_file():
                 errors.append(f"line {row.line}: {row.req_id}: file not found: {value.strip()}")
         elif sep and kind.strip() == "js":
             if not js_test_exists(root, value.strip().strip("`")):
@@ -110,8 +143,17 @@ def check(root: Path) -> list[str]:
     expected = spec_ids(root)
     if not expected:
         return ["no requirement IDs found in docs/spec/*.md"]
-    rows = parse_rows(matrix.read_text(encoding="utf-8"))
+    text = matrix.read_text(encoding="utf-8")
+    table_lines = [line for line in text.splitlines() if line.strip().startswith("|")]
+    if not table_lines or normalise(table_lines[0]) != normalise(HEADER):
+        return [f"docs/traceability.md: the table header must be: {HEADER}"]
+    rows = parse_rows(text)
     errors = []
+    first_line: dict[str, int] = {}
+    for row in rows:
+        if row.req_id in first_line:
+            errors.append(f"line {row.line}: {row.req_id} already has a row (line {first_line[row.req_id]})")
+        first_line.setdefault(row.req_id, row.line)
     seen = {row.req_id for row in rows}
     for missing in sorted(expected - seen, key=sort_key):
         errors.append(f"{missing}: no row in docs/traceability.md")
