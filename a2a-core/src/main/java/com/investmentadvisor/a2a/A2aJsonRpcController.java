@@ -9,7 +9,6 @@ import jakarta.servlet.http.HttpServletRequest;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.Set;
-import java.util.function.Supplier;
 import org.a2aproject.sdk.common.A2AHeaders;
 import org.a2aproject.sdk.grpc.utils.JSONRPCUtils;
 import org.a2aproject.sdk.grpc.utils.ProtoUtils;
@@ -31,7 +30,6 @@ import org.a2aproject.sdk.spec.JSONParseError;
 import org.a2aproject.sdk.spec.MethodNotFoundError;
 import org.a2aproject.sdk.spec.TransportProtocol;
 import org.a2aproject.sdk.spec.UnsupportedOperationError;
-import org.a2aproject.sdk.transport.jsonrpc.handler.JSONRPCHandler;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.http.MediaType;
@@ -52,29 +50,29 @@ class A2aJsonRpcController {
 
     private static final Logger log = LoggerFactory.getLogger(A2aJsonRpcController.class);
 
-    private final Supplier<JSONRPCHandler> handler;
+    private final A2aRuntime runtime;
 
-    A2aJsonRpcController(Supplier<JSONRPCHandler> handler) {
-        this.handler = handler;
+    A2aJsonRpcController(A2aRuntime runtime) {
+        this.runtime = runtime;
     }
 
     /** The public Agent Card (CON-4). */
     @GetMapping(path = ServiceTokenFilter.AGENT_CARD_PATH, produces = MediaType.APPLICATION_JSON_VALUE)
     ResponseEntity<String> agentCard() throws JsonProcessingException {
-        return ResponseEntity.ok(JsonUtil.toJson(handler.get().getAgentCard()));
+        return ResponseEntity.ok(JsonUtil.toJson(runtime.handler().getAgentCard()));
     }
 
-    /** The JSON-RPC endpoint. */
-    @PostMapping(path = "/", consumes = MediaType.APPLICATION_JSON_VALUE, produces = MediaType.APPLICATION_JSON_VALUE)
-    ResponseEntity<String> jsonRpc(@RequestBody String body, HttpServletRequest http) {
-        return ResponseEntity.ok(dispatch(body, http));
+    /** The JSON-RPC endpoint; any content type or an empty body reaches the parser and gets a JSON-RPC error, never 415 or 400. */
+    @PostMapping(path = "/", produces = MediaType.APPLICATION_JSON_VALUE)
+    ResponseEntity<String> jsonRpc(@RequestBody(required = false) String body, HttpServletRequest http) {
+        return ResponseEntity.ok(dispatch(body == null ? "" : body, http));
     }
 
     private String dispatch(String body, HttpServletRequest http) {
         try {
             A2ARequest<?> request = JSONRPCUtils.parseRequestBody(body, null);
             if (request instanceof SendMessageRequest send) {
-                SendMessageResponse response = handler.get().onMessageSend(send, callContext(http, request.getMethod()));
+                SendMessageResponse response = runtime.send(send, callContext(http, request.getMethod()));
                 if (response.getError() != null) {
                     return JSONRPCUtils.toJsonRPCErrorResponse(response.getId(), response.getError());
                 }

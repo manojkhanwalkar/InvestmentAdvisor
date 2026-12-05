@@ -30,6 +30,14 @@ import org.mockito.ArgumentCaptor;
 @Tag("REQ-STK-4")
 class StageAgentExecutorTest {
 
+    /** Jackson cannot serialize this: its accessor throws. */
+    public record Unserializable(String value) {
+        @Override
+        public String value() {
+            throw new IllegalStateException("no");
+        }
+    }
+
     private final AgentSpec spec = new AgentSpec("research", "d", "1", List.of(new AgentSpec.Skill("research.find", "Find", "d")));
     private final StageHandler handler = mock(StageHandler.class);
     private final AgentEmitter emitter = mock(AgentEmitter.class);
@@ -44,7 +52,7 @@ class StageAgentExecutorTest {
     @Test
     @SuppressWarnings({"unchecked", "rawtypes"})
     void passesTheRequestMapToTheHandlerAndRepliesWithItsAnswerAsADataPart() {
-        incoming(Map.of("skillId", "research.find"), new DataPart(Map.of("sessionId", "s-1", "stage", "research")));
+        incoming(Map.of("skillId", "research.find"), Payloads.toPart(Map.of("sessionId", "s-1", "stage", "research")));
         when(handler.handle(any(), any())).thenReturn(Map.of("status", "ok"));
 
         executor.execute(context, emitter);
@@ -52,16 +60,16 @@ class StageAgentExecutorTest {
         verify(handler).handle("research.find", Map.of("sessionId", "s-1", "stage", "research"));
         ArgumentCaptor<List> reply = ArgumentCaptor.forClass(List.class);
         verify(emitter).sendMessage(reply.capture());
-        assertThat(((DataPart) reply.getValue().get(0)).data()).isEqualTo(Map.of("status", "ok"));
+        assertThat(Payloads.firstPayload(reply.getValue())).contains(Map.of("status", "ok"));
     }
 
     @Test
     void aMissingOrUnknownSkillIsInvalidParamsAndNeverReachesTheHandler() {
-        incoming(Map.of("skillId", "admin.shell"), new DataPart(Map.of()));
+        incoming(Map.of("skillId", "admin.shell"), Payloads.toPart(Map.of()));
         assertThatThrownBy(() -> executor.execute(context, emitter)).isInstanceOf(InvalidParamsError.class);
-        incoming(Map.of(), new DataPart(Map.of()));
+        incoming(Map.of(), Payloads.toPart(Map.of()));
         assertThatThrownBy(() -> executor.execute(context, emitter)).isInstanceOf(InvalidParamsError.class);
-        incoming(Map.of("skillId", 42), new DataPart(Map.of()));
+        incoming(Map.of("skillId", 42), Payloads.toPart(Map.of()));
         assertThatThrownBy(() -> executor.execute(context, emitter)).isInstanceOf(InvalidParamsError.class);
         when(context.getMessage()).thenReturn(null);
         assertThatThrownBy(() -> executor.execute(context, emitter)).isInstanceOf(InvalidParamsError.class);
@@ -79,11 +87,29 @@ class StageAgentExecutorTest {
 
     @Test
     void aFailingHandlerBecomesAnOpaqueInternalError() {
-        incoming(Map.of("skillId", "research.find"), new DataPart(Map.of()));
+        incoming(Map.of("skillId", "research.find"), Payloads.toPart(Map.of()));
         when(handler.handle(any(), any())).thenThrow(new IllegalStateException("secret detail"));
         assertThatThrownBy(() -> executor.execute(context, emitter))
                 .isInstanceOf(InternalError.class)
                 .hasMessageNotContaining("secret");
+    }
+
+    @Test
+    void aNullOrUnserializableResponseIsAnOpaqueInternalErrorNotASuccessReply() {
+        incoming(Map.of("skillId", "research.find"), Payloads.toPart(Map.of()));
+        when(handler.handle(any(), any())).thenReturn(null);
+        assertThatThrownBy(() -> executor.execute(context, emitter)).isInstanceOf(InternalError.class);
+        when(handler.handle(any(), any())).thenReturn(Map.of("bad", new Unserializable("x")));
+        assertThatThrownBy(() -> executor.execute(context, emitter)).isInstanceOf(InternalError.class);
+        verifyNoInteractions(emitter);
+    }
+
+    @Test
+    void aDataPartWithoutTheJsonKeyOrWithBrokenJsonIsInvalidParams() {
+        incoming(Map.of("skillId", "research.find"), new DataPart(Map.of("sessionId", "legacy-shape")));
+        assertThatThrownBy(() -> executor.execute(context, emitter)).isInstanceOf(InvalidParamsError.class);
+        incoming(Map.of("skillId", "research.find"), new DataPart(Map.of("json", "{broken")));
+        assertThatThrownBy(() -> executor.execute(context, emitter)).isInstanceOf(InvalidParamsError.class);
     }
 
     @Test

@@ -68,6 +68,21 @@ class RequestSizeLimitFilterTest {
     }
 
     @Test
+    void theReplayedReaderDecodesTheBodyWithTheRequestCharset() throws Exception {
+        var request = new MockHttpServletRequest("POST", "/");
+        request.setCharacterEncoding("ISO-8859-1");
+        request.setContent("caf\u00e9".getBytes(StandardCharsets.ISO_8859_1));
+        var seen = new AtomicReference<String>();
+        filter.doFilter(request, new MockHttpServletResponse(), (req, res) -> seen.set(req.getReader().readLine()));
+        assertThat(seen.get()).isEqualTo("caf\u00e9");
+
+        var utf8 = new MockHttpServletRequest("POST", "/");
+        utf8.setContent("\u00e9".getBytes(StandardCharsets.UTF_8));
+        filter.doFilter(utf8, new MockHttpServletResponse(), (req, res) -> seen.set(req.getReader().readLine()));
+        assertThat(seen.get()).isEqualTo("\u00e9");
+    }
+
+    @Test
     void theLimitMustBePositive() {
         assertThatThrownBy(() -> new RequestSizeLimitFilter(0)).isInstanceOf(IllegalArgumentException.class);
     }

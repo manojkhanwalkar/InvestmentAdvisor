@@ -2,17 +2,6 @@ package com.investmentadvisor.a2a;
 
 import java.util.List;
 import java.util.Map;
-import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
-import java.util.function.Supplier;
-import org.a2aproject.sdk.server.agentexecution.AgentExecutor;
-import org.a2aproject.sdk.server.events.InMemoryQueueManager;
-import org.a2aproject.sdk.server.events.MainEventBus;
-import org.a2aproject.sdk.server.events.MainEventBusProcessor;
-import org.a2aproject.sdk.server.events.QueueManager;
-import org.a2aproject.sdk.server.requesthandlers.DefaultRequestHandler;
-import org.a2aproject.sdk.server.tasks.InMemoryTaskStore;
-import org.a2aproject.sdk.server.tasks.PushNotificationSender;
 import org.a2aproject.sdk.spec.AgentCapabilities;
 import org.a2aproject.sdk.spec.AgentCard;
 import org.a2aproject.sdk.spec.AgentInterface;
@@ -20,18 +9,20 @@ import org.a2aproject.sdk.spec.AgentSkill;
 import org.a2aproject.sdk.spec.HTTPAuthSecurityScheme;
 import org.a2aproject.sdk.spec.SecurityRequirement;
 import org.a2aproject.sdk.spec.TransportProtocol;
-import org.a2aproject.sdk.transport.jsonrpc.handler.JSONRPCHandler;
 import org.springframework.beans.factory.annotation.Value;
-import org.springframework.boot.web.server.context.WebServerInitializedEvent;
 import org.springframework.boot.web.servlet.FilterRegistrationBean;
+import org.springframework.context.ApplicationContext;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
-import org.springframework.context.event.EventListener;
 import org.springframework.core.Ordered;
 
 /**
- * Wires the SDK's server components by hand (the SDK's reference servers use CDI) and the two filters that guard the
- * endpoint. Imported through {@link EnableA2aAgent}; needs an {@link AgentSpec} and a {@link StageHandler} bean.
+ * Wires an A2A agent: the token, request-limit and size filters and the SDK runtime. Imported through
+ * {@link EnableA2aAgent}; needs an {@link AgentSpec} and a {@link StageHandler} bean. Beans are exposed only by their
+ * own types, never as plain {@code ExecutorService} or SDK types, so an application's beans cannot collide with them.
+ *
+ * <p>Properties: {@code a2a.service-token} (required), {@code a2a.public-url}, {@code a2a.rate-limit.requests-per-second}
+ * (default 20), {@code a2a.rate-limit.burst} (default 40) and {@code a2a.max-concurrent} (default 8); see A-11.
  */
 @Configuration(proxyBeanMethods = false)
 class A2aServerSupport {
@@ -42,13 +33,6 @@ class A2aServerSupport {
     /** The card's security scheme name, referenced by the security requirement. */
     static final String BEARER_SCHEME = "serviceToken";
 
-    private volatile int localPort = -1;
-
-    @EventListener
-    void onWebServerReady(WebServerInitializedEvent event) {
-        localPort = event.getWebServer().getPort();
-    }
-
     /** SEC-2: runs first, so an unauthenticated caller costs the server nothing. */
     @Bean
     FilterRegistrationBean<ServiceTokenFilter> serviceTokenFilter(@Value("${a2a.service-token:}") String token) {
@@ -58,84 +42,36 @@ class A2aServerSupport {
         return registration;
     }
 
+    /** Rate and concurrency limits (owner rule 6), after authentication. */
     @Bean
-    FilterRegistrationBean<RequestSizeLimitFilter> requestSizeLimitFilter() {
-        var registration = new FilterRegistrationBean<>(new RequestSizeLimitFilter(MAX_REQUEST_BYTES));
+    FilterRegistrationBean<RequestLimitFilter> requestLimitFilter(
+            @Value("${a2a.rate-limit.requests-per-second:20}") double ratePerSecond,
+            @Value("${a2a.rate-limit.burst:40}") int burst,
+            @Value("${a2a.max-concurrent:8}") int maxConcurrent) {
+        var registration = new FilterRegistrationBean<>(
+                new RequestLimitFilter(ratePerSecond, burst, maxConcurrent, System::nanoTime));
         registration.addUrlPatterns("/*");
         registration.setOrder(Ordered.HIGHEST_PRECEDENCE + 20);
         return registration;
     }
 
     @Bean
-    A2aJsonRpcController a2aJsonRpcController(Supplier<JSONRPCHandler> a2aJsonRpcHandler) {
-        return new A2aJsonRpcController(a2aJsonRpcHandler);
-    }
-
-    @Bean(destroyMethod = "shutdown")
-    ExecutorService a2aExecutor() {
-        return Executors.newVirtualThreadPerTaskExecutor();
-    }
-
-    @Bean(initMethod = "start")
-    MainEventBusProcessor a2aMainEventBusProcessor(MainEventBus bus, InMemoryTaskStore store, QueueManager queues) {
-        return new MainEventBusProcessor(bus, store, PushNotificationSender.NOOP, queues);
+    FilterRegistrationBean<RequestSizeLimitFilter> requestSizeLimitFilter() {
+        var registration = new FilterRegistrationBean<>(new RequestSizeLimitFilter(MAX_REQUEST_BYTES));
+        registration.addUrlPatterns("/*");
+        registration.setOrder(Ordered.HIGHEST_PRECEDENCE + 30);
+        return registration;
     }
 
     @Bean
-    InMemoryTaskStore a2aTaskStore() {
-        return new InMemoryTaskStore();
+    A2aJsonRpcController a2aJsonRpcController(A2aRuntime runtime) {
+        return new A2aJsonRpcController(runtime);
     }
 
     @Bean
-    MainEventBus a2aMainEventBus() {
-        return new MainEventBus();
-    }
-
-    @Bean
-    QueueManager a2aQueueManager(InMemoryTaskStore store, MainEventBus bus) {
-        return new InMemoryQueueManager(store, bus);
-    }
-
-    /**
-     * The card's URL needs the real port, which with {@code server.port=0} is known only once the web server is up,
-     * so the handler is built on first use. {@code a2a.public-url} overrides it. The SDK's
-     * {@code DefaultRequestHandler} is deliberately not a bean: it carries CDI annotations Spring would try to honour.
-     */
-    @Bean
-    Supplier<JSONRPCHandler> a2aJsonRpcHandler(AgentSpec spec, StageHandler stageHandler, InMemoryTaskStore store,
-            QueueManager queues, MainEventBusProcessor processor, ExecutorService executor,
+    A2aRuntime a2aRuntime(AgentSpec spec, StageHandler stageHandler, ApplicationContext context,
             @Value("${a2a.public-url:}") String publicUrl) {
-        AgentExecutor agentExecutor = new StageAgentExecutor(spec, stageHandler);
-        var requestHandler = DefaultRequestHandler.builder()
-                .agentExecutor(agentExecutor)
-                .taskStore(store)
-                .queueManager(queues)
-                .mainEventBusProcessor(processor)
-                .executor(executor)
-                .eventConsumerExecutor(executor)
-                .pushNotificationsEnabled(false)
-                // Calls are authenticated by the service token filter, not per user (A-2).
-                .authorizationRequired(false)
-                .build();
-        return new Supplier<>() {
-            private volatile JSONRPCHandler handler;
-
-            @Override
-            public synchronized JSONRPCHandler get() {
-                if (handler == null) {
-                    String url = publicUrl.isBlank() ? "http://localhost:" + requirePort() : publicUrl;
-                    handler = new JSONRPCHandler(agentCard(spec, url), requestHandler, executor);
-                }
-                return handler;
-            }
-        };
-    }
-
-    private int requirePort() {
-        if (localPort < 0) {
-            throw new IllegalStateException("web server port not known yet");
-        }
-        return localPort;
+        return new A2aRuntime(spec, stageHandler, publicUrl, context);
     }
 
     /** The Agent Card (CON-4): skills, JSON-RPC interface, and an HTTP bearer scheme every call must satisfy (SEC-2). */

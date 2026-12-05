@@ -30,10 +30,10 @@ Every in-scope requirement ID in `docs/spec/` has one row. *Verification* is a J
 | CON-1 |  |  | planned |
 | CON-2 |  |  | planned |
 | CON-3 |  |  | planned |
-| CON-4 | a2a-core: `A2aServerSupport#agentCard`, `StageClient`, `StageAgentExecutor` | com.investmentadvisor.e2e.A2aRoundTripE2eTest#aStageRequestRoundTripsAsAStructuredDataPartToEachAgent; com.investmentadvisor.e2e.A2aRoundTripE2eTest#eachAgentServesItsCardWithSkillsAndABearerSecurityScheme; com.investmentadvisor.a2a.AgentSpecTest#keepsAnImmutableCopyOfItsSkillsAndKnowsThem | partial |
+| CON-4 | a2a-core: `A2aServerSupport#agentCard`, `StageClient`, `StageAgentExecutor` | com.investmentadvisor.e2e.A2aRoundTripE2eTest#aStageRequestRoundTripsAsAStructuredDataPartToEachAgent; com.investmentadvisor.e2e.A2aRoundTripE2eTest#eachAgentServesItsCardWithSkillsAndABearerSecurityScheme; com.investmentadvisor.a2a.AgentSpecTest#keepsAnImmutableCopyOfItsSkillsAndKnowsThem; com.investmentadvisor.e2e.A2aHardeningE2eTest#numbersKeepTheirTypeAndValueBothWays | partial |
 | CON-5 |  |  | planned |
 | CON-6 |  |  | planned |
-| CON-7 |  |  | planned |
+| CON-7 | a2a-core: `StageClient` (timeouts, no retries), `A2aRuntime` (per-call queue cleanup) | com.investmentadvisor.e2e.A2aRoundTripE2eTest#aSlowAgentEndsInAStageTimeoutAfterTheClientTimeout; com.investmentadvisor.e2e.A2aHardeningE2eTest#noEventQueueIsLeftBehindAfterSuccessErrorsAndAbandonedCalls; com.investmentadvisor.a2a.TrackingQueueManagerTest#closesExactlyTheQueuesTheCurrentCallCreatedAndCountsOnlyOpenOnes | partial |
 | CON-8 |  |  | planned |
 | UI-1 |  |  | planned |
 | UI-2 |  |  | planned |
@@ -78,13 +78,13 @@ Every in-scope requirement ID in `docs/spec/` has one row. *Verification* is a J
 | GRD-7 |  |  | planned |
 | GRD-8 |  |  | planned |
 | SEC-1 |  |  | planned |
-| SEC-2 | a2a-core: `ServiceTokenFilter`, `RequestSizeLimitFilter`, `A2aServerSupport` | com.investmentadvisor.e2e.A2aRoundTripE2eTest#aDirectCallWithoutATokenOrWithTheWrongTokenGets401; com.investmentadvisor.a2a.ServiceTokenFilterTest#rejectsAMissingOrWrongTokenWithABareUnauthorized; com.investmentadvisor.a2a.ServiceTokenFilterTest#failsClosedWhenNoTokenIsConfigured; com.investmentadvisor.a2a.RequestSizeLimitFilterTest#refusesAnOversizedBodyWith413WithoutRunningTheApplication | partial |
+| SEC-2 | a2a-core: `ServiceTokenFilter`, `RequestSizeLimitFilter`, `A2aServerSupport` | com.investmentadvisor.e2e.A2aRoundTripE2eTest#aDirectCallWithoutATokenOrWithTheWrongTokenGets401; com.investmentadvisor.a2a.ServiceTokenFilterTest#rejectsAMissingOrWrongTokenWithABareUnauthorized; com.investmentadvisor.a2a.ServiceTokenFilterTest#failsClosedWhenNoTokenIsConfigured; com.investmentadvisor.a2a.RequestSizeLimitFilterTest#refusesAnOversizedBodyWith413WithoutRunningTheApplication; com.investmentadvisor.e2e.A2aHardeningE2eTest#theRateLimitAnswers429WithRetryAfter; com.investmentadvisor.e2e.A2aHardeningE2eTest#theConcurrencyCapAnswers503WithRetryAfterWhileACallIsInFlight | partial |
 | SEC-3 |  |  | planned |
 | SEC-4 |  |  | planned |
 | SEC-5 | a2a-core: `AgentRegistry` | com.investmentadvisor.a2a.AgentRegistryTest#rejectsAnyOtherUrlAtConstruction; com.investmentadvisor.a2a.AgentRegistryTest#servesConfiguredUrlsOnAllowedHosts | partial |
 | SEC-6 |  |  | planned |
 | PRV-1 |  |  | planned |
-| PRV-2 |  |  | planned |
+| PRV-2 | a2a-core: `StageClient`, `StageAgentExecutor`, `A2aJsonRpcController` log skill id, outcome and duration only | com.investmentadvisor.e2e.A2aHardeningE2eTest#noPayloadTextIsLoggedByEitherSide | partial |
 | PRV-3 |  |  | planned |
 | PRV-4 |  |  | planned |
 | PRV-5 |  |  | planned |

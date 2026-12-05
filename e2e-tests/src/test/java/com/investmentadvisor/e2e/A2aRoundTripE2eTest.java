@@ -179,6 +179,7 @@ class A2aRoundTripE2eTest {
 
     @Test
     @Tag("REQ-TST-2")
+    @Tag("REQ-CON-7")
     void aSlowAgentEndsInAStageTimeoutAfterTheClientTimeout() {
         long start = System.nanoTime();
         assertThatThrownBy(() -> client(StubAgents.REVIEW_SLOW, REVIEW_TOKEN, Duration.ofMillis(200))

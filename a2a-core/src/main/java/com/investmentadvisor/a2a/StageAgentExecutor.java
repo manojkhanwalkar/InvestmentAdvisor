@@ -6,7 +6,6 @@ import org.a2aproject.sdk.server.agentexecution.AgentExecutor;
 import org.a2aproject.sdk.server.agentexecution.RequestContext;
 import org.a2aproject.sdk.server.tasks.AgentEmitter;
 import org.a2aproject.sdk.spec.A2AError;
-import org.a2aproject.sdk.spec.DataPart;
 import org.a2aproject.sdk.spec.InternalError;
 import org.a2aproject.sdk.spec.InvalidParamsError;
 import org.a2aproject.sdk.spec.Message;
@@ -44,14 +43,18 @@ public final class StageAgentExecutor implements AgentExecutor {
             throw new InvalidParamsError("unknown or missing skill");
         }
         Map<String, Object> request = requestPayload(message);
-        Map<String, Object> response;
+        Part<?> reply;
         try {
-            response = handler.handle(skillId, request);
+            Map<String, Object> response = handler.handle(skillId, request);
+            if (response == null) {
+                throw new IllegalStateException("handler returned no response");
+            }
+            reply = Payloads.toPart(response);
         } catch (RuntimeException e) {
             log.error("stage handler failed skill={} error={}", skillId, e.getClass().getSimpleName());
             throw new InternalError("internal error");
         }
-        emitter.sendMessage(List.<Part<?>>of(new DataPart(response)));
+        emitter.sendMessage(List.<Part<?>>of(reply));
     }
 
     @Override
@@ -65,7 +68,7 @@ public final class StageAgentExecutor implements AgentExecutor {
     }
 
     private static Map<String, Object> requestPayload(Message message) {
-        return DataParts.firstData(message.parts())
+        return Payloads.firstPayload(message.parts())
                 .orElseThrow(() -> new InvalidParamsError("message needs a structured data part"));
     }
 }
