@@ -47,16 +47,19 @@ def spec_ids(root: Path) -> set[str]:
 
 
 def sort_key(req_id: str) -> tuple[int, int, str]:
+    """Order IDs as the spec lists its sections (REG first, V2 last), then by number."""
     prefix, _, rest = req_id.partition("-")
     number = re.match(r"\d+", rest)
     return (PREFIX_ORDER.index(prefix), int(number.group(0)) if number else 0, rest)
 
 
 def normalise(line: str) -> str:
+    """A table row with the spacing around its cells removed, for comparing headers."""
     return "|".join(cell.strip() for cell in line.strip().strip("|").split("|"))
 
 
 def parse_rows(text: str) -> list[Row]:
+    """The data rows of every four-column table in the matrix; header and separator rows are skipped."""
     rows = []
     for lineno, line in enumerate(text.splitlines(), start=1):
         stripped = line.strip()
@@ -74,6 +77,7 @@ COMMENTS = re.compile(r"//[^\n]*|/\*.*?\*/", re.DOTALL)
 
 
 def strip_comments(source: str) -> str:
+    """Source text with `//` and `/* */` comments blanked, so commented-out tests are not found."""
     return COMMENTS.sub(" ", source)
 
 
@@ -117,6 +121,7 @@ def js_test_exists(root: Path, reference: str) -> bool:
 
 
 def verification_errors(root: Path, row: Row) -> list[str]:
+    """Problems with one row's Verification entries (separated by `;` or `<br>`)."""
     errors = []
     entries = [entry.strip() for entry in re.split(r";|<br>", row.verification) if entry.strip()]
     if not entries and row.status != "planned":
@@ -137,6 +142,7 @@ def verification_errors(root: Path, row: Row) -> list[str]:
 
 
 def check(root: Path) -> list[str]:
+    """Every WR-1 problem in docs/traceability.md; an empty list means the check passes."""
     matrix = root / "docs" / "traceability.md"
     if not matrix.is_file():
         return [f"{matrix} not found"]
@@ -165,6 +171,7 @@ def check(root: Path) -> list[str]:
 
 
 def main(argv: list[str] | None = None) -> int:
+    """Command-line entry point: prints the problems and returns the exit code (0 pass, 1 fail)."""
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--root", type=Path, default=Path(__file__).resolve().parent.parent)
     args = parser.parse_args(argv)

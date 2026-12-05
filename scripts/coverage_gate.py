@@ -23,6 +23,7 @@ REPORT = Path("e2e-tests/target/site/jacoco-aggregate/jacoco.csv")
 
 
 def production_sources(root: Path) -> list[Path]:
+    """Production Java files in every module (package-info files do not count)."""
     return [path for path in root.glob("*/src/main/java/**/*.java") if path.name != "package-info.java"]
 
 
@@ -39,6 +40,7 @@ def module_totals(report: Path) -> dict[str, tuple[int, int]]:
 
 
 def summary(totals: dict[str, tuple[int, int]], percent: float, target: float) -> str:
+    """The Markdown coverage table for the job summary."""
     lines = ["### Line coverage", "", "| Module | Covered | Lines | Coverage |", "|---|---:|---:|---:|"]
     for module in sorted(totals):
         covered, total = totals[module]
@@ -48,6 +50,7 @@ def summary(totals: dict[str, tuple[int, int]], percent: float, target: float) -
 
 
 def gate(root: Path, target: float, out) -> int:
+    """Check the aggregate report against the target; returns the exit code (0 pass, 1 fail)."""
     report = root / REPORT
     totals = module_totals(report) if report.is_file() else {}
     covered = sum(c for c, _ in totals.values())
@@ -70,6 +73,7 @@ def gate(root: Path, target: float, out) -> int:
 
 
 def main(argv: list[str] | None = None) -> int:
+    """Command-line entry point; writes the table to $GITHUB_STEP_SUMMARY when it is set."""
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--root", type=Path, default=Path(__file__).resolve().parent.parent)
     parser.add_argument("--target", type=float, default=95.0)
