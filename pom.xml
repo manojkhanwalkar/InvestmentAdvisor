@@ -1,0 +1,148 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <modelVersion>4.0.0</modelVersion>
+
+    <parent>
+        <groupId>org.springframework.boot</groupId>
+        <artifactId>spring-boot-starter-parent</artifactId>
+        <version>4.1.2</version>
+        <relativePath/>
+    </parent>
+
+    <groupId>com.investmentadvisor</groupId>
+    <artifactId>investment-advisor-parent</artifactId>
+    <version>0.1.0-SNAPSHOT</version>
+    <packaging>pom</packaging>
+    <name>InvestmentAdvisor</name>
+    <description>Demo multi-agent investment advisor. Hypothetical illustrations, not investment advice (REG-1).</description>
+
+    <modules>
+        <module>a2a-core</module>
+        <module>contracts</module>
+        <module>config</module>
+        <module>llm-client</module>
+        <module>guardrails</module>
+        <module>test-support</module>
+        <module>research-agent</module>
+        <module>recommender-agent</module>
+        <module>review-agent</module>
+        <module>orchestrator</module>
+        <module>e2e-tests</module>
+    </modules>
+
+    <properties>
+        <!-- STK-1: Java 25 (LTS). CI pins the exact Temurin update. -->
+        <java.version>25</java.version>
+        <maven.compiler.release>25</maven.compiler.release>
+        <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
+
+        <!-- Library versions: defined once here. -->
+        <langchain4j.version>1.23.0</langchain4j.version>
+        <!-- STK-4 / Q10: A2A protocol 1.0 through a2a-java-sdk. Only a2a-core may depend on it. -->
+        <a2a-java-sdk.version>1.5.1.Final</a2a-java-sdk.version>
+        <aws-sdk.version>2.58.0</aws-sdk.version>
+        <jacoco.version>0.8.16</jacoco.version>
+        <dynamodb-local.image>amazon/dynamodb-local:3.3.2</dynamodb-local.image>
+
+        <!-- Test tiers (TST-1). The default build is the offline `test` tier (C-3). -->
+        <test.groups></test.groups>
+        <test.excludedGroups>integration,ui,liveSmoke</test.excludedGroups>
+    </properties>
+
+    <dependencyManagement>
+        <dependencies>
+            <dependency>
+                <groupId>dev.langchain4j</groupId>
+                <artifactId>langchain4j-bom</artifactId>
+                <version>${langchain4j.version}</version>
+                <type>pom</type>
+                <scope>import</scope>
+            </dependency>
+            <dependency>
+                <groupId>software.amazon.awssdk</groupId>
+                <artifactId>bom</artifactId>
+                <version>${aws-sdk.version}</version>
+                <type>pom</type>
+                <scope>import</scope>
+            </dependency>
+        </dependencies>
+    </dependencyManagement>
+
+    <!-- Every module gets JUnit 5: the surefire groups/excludedGroups tier selection needs it on the test
+         classpath, even in a module whose tests have not been written yet. -->
+    <dependencies>
+        <dependency>
+            <groupId>org.junit.jupiter</groupId>
+            <artifactId>junit-jupiter</artifactId>
+            <scope>test</scope>
+        </dependency>
+    </dependencies>
+
+    <build>
+        <pluginManagement>
+            <plugins>
+                <plugin>
+                    <groupId>org.jacoco</groupId>
+                    <artifactId>jacoco-maven-plugin</artifactId>
+                    <version>${jacoco.version}</version>
+                </plugin>
+            </plugins>
+        </pluginManagement>
+        <plugins>
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-surefire-plugin</artifactId>
+                <configuration>
+                    <groups>${test.groups}</groups>
+                    <excludedGroups>${test.excludedGroups}</excludedGroups>
+                    <systemPropertyVariables>
+                        <dynamodb.local.image>${dynamodb-local.image}</dynamodb.local.image>
+                    </systemPropertyVariables>
+                </configuration>
+            </plugin>
+            <plugin>
+                <groupId>org.jacoco</groupId>
+                <artifactId>jacoco-maven-plugin</artifactId>
+                <executions>
+                    <execution>
+                        <id>prepare-agent</id>
+                        <goals><goal>prepare-agent</goal></goals>
+                    </execution>
+                    <execution>
+                        <id>report</id>
+                        <phase>verify</phase>
+                        <goals><goal>report</goal></goals>
+                    </execution>
+                </executions>
+            </plugin>
+        </plugins>
+    </build>
+
+    <profiles>
+        <!-- integrationTest tier: the test tier plus tests against DynamoDB Local (Testcontainers). -->
+        <profile>
+            <id>integrationTest</id>
+            <properties>
+                <test.excludedGroups>ui,liveSmoke</test.excludedGroups>
+            </properties>
+        </profile>
+        <!-- uiTest tier: headless Chromium browser tests against the stubbed backend. -->
+        <profile>
+            <id>uiTest</id>
+            <properties>
+                <test.groups>ui</test.groups>
+                <test.excludedGroups>liveSmoke</test.excludedGroups>
+            </properties>
+        </profile>
+        <!-- liveSmoke (TST-6): against a real OLLAMA_BASE_URL. Never run in CI; run only by the owner. -->
+        <profile>
+            <id>liveSmoke</id>
+            <properties>
+                <test.groups>liveSmoke</test.groups>
+                <test.excludedGroups></test.excludedGroups>
+            </properties>
+        </profile>
+    </profiles>
+</project>

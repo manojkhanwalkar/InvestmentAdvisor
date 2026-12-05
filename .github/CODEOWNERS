@@ -1,0 +1,6 @@
+# Code owners: their review is requested on every PR that touches these paths.
+*                                   @manojkhanwalkar
+/.github/                           @manojkhanwalkar
+/docs/spec/                         @manojkhanwalkar
+/guardrails/                        @manojkhanwalkar
+/review-agent/                      @manojkhanwalkar

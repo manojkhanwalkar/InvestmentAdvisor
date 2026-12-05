@@ -1,0 +1,15 @@
+# Build output
+target/
+# IDE workspace files (open the project in IntelliJ as a Maven project)
+.idea/
+*.iml
+.vscode/
+# Secrets: environment files are never committed (SEC-6)
+.env
+.env.*
+!.env.example
+# dev-local LLM request/response log (PRV-2): synthetic data only, never committed
+logs/
+*.log
+# Python
+__pycache__/

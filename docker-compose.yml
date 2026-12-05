@@ -1,0 +1,9 @@
+# Local DynamoDB emulator (Q4: DynamoDB Local; no auth token needed).
+# DynamoDB Local does not expire TTL items; repositories treat ttl < now as missing (DAT-4).
+# The agent and orchestrator services are added as they are built (Phase 2).
+services:
+  dynamodb-local:
+    image: amazon/dynamodb-local:3.3.2
+    command: ["-jar", "DynamoDBLocal.jar", "-inMemory", "-sharedDb"]
+    ports:
+      - "127.0.0.1:8000:8000"
