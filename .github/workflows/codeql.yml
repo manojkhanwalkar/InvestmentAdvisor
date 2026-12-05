@@ -25,8 +25,9 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          # java-kotlin joins once the first Java sources land (the STK-5 spike); CodeQL fails on a
-          # language with no source files. javascript-typescript joins with the web UI.
+          # javascript-typescript joins with the web UI (CodeQL fails on a language with no source files).
+          - language: java-kotlin
+            build-mode: none
           - language: python
             build-mode: none
           - language: actions

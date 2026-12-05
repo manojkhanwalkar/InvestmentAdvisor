@@ -20,7 +20,10 @@ Stack: Java 25, Spring Boot 4.1, LangChain4j 1.23 on Ollama (Gemma by default), 
 
 ## Status
 
-Phase 1 (scaffold). The components are built in Phase 2; see the spec's §3 Execution Plan.
+Phase 1 (scaffold and feasibility spike). The STK-5 spike has landed: an A2A Agent Card and structured-data round trip between
+the orchestrator side and two stub agents on separate loopback ports with service tokens, a stub LangChain4j `ChatModel`
+returning JSON, a DynamoDB TTL item on DynamoDB Local (integration tier), and Mockito's inline mock maker on Java 25.
+The components are built in Phase 2; see the spec's §3 Execution Plan.
 
 ## Build and test
 
