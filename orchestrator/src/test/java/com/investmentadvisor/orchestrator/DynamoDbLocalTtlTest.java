@@ -32,6 +32,7 @@ import software.amazon.awssdk.services.dynamodb.model.ScalarAttributeType;
 @Tag("REQ-STK-5")
 @Tag("REQ-DAT-1")
 @Tag("REQ-DAT-4")
+// DynamoDB Local 3.x rejects access keys with non-alphanumeric characters, so the fake key has none.
 class DynamoDbLocalTtlTest {
 
     @Test
@@ -44,7 +45,7 @@ class DynamoDbLocalTtlTest {
             try (var dynamo = DynamoDbClient.builder()
                     .endpointOverride(endpoint)
                     .region(Region.US_EAST_1)
-                    .credentialsProvider(StaticCredentialsProvider.create(AwsBasicCredentials.create("fake-key", "fake-secret")))
+                    .credentialsProvider(StaticCredentialsProvider.create(AwsBasicCredentials.create("fakeAccessKey", "fakeSecretKey")))
                     .build()) {
                 dynamo.createTable(CreateTableRequest.builder()
                         .tableName("Spike")
