@@ -1,0 +1,122 @@
+# Build and the three test tiers (TST-1), the coverage gate, and the traceability check (WR-1).
+# Actions are pinned to commit SHAs (tag in the trailing comment); Dependabot keeps them current.
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+
+env:
+  # STK-1: Java 25 (LTS). The exact Temurin update is pinned here.
+  JAVA_VERSION: "25.0.5+8"
+
+jobs:
+  test:
+    name: test tier (offline)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@77dd5b2ce225ea11469928ac317850245a74ae78 # v6.2.0
+        with:
+          distribution: temurin
+          java-version: ${{ env.JAVA_VERSION }}
+          cache: maven
+      # C-3: unit and e2e tests on loopback only, no Docker, no internet.
+      - name: Build and run the test tier
+        run: ./mvnw -B -ntp verify
+      - name: Upload test reports
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: test-reports-test-tier
+          path: "**/target/surefire-reports/"
+          retention-days: 7
+          if-no-files-found: ignore
+
+  integration:
+    name: integrationTest tier + coverage
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@77dd5b2ce225ea11469928ac317850245a74ae78 # v6.2.0
+        with:
+          distribution: temurin
+          java-version: ${{ env.JAVA_VERSION }}
+          cache: maven
+      # The test tier plus the DynamoDB Local tests (Testcontainers), so this is the complete coverage figure.
+      - name: Build and run the test and integrationTest tiers
+        run: ./mvnw -B -ntp verify -PintegrationTest
+      - name: Coverage (target 95%)
+        run: .github/scripts/coverage.sh 95
+      - name: Upload test reports
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: test-reports-integration-tier
+          path: "**/target/surefire-reports/"
+          retention-days: 7
+          if-no-files-found: ignore
+      - name: Upload coverage reports
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: coverage-reports
+          path: "**/target/site/jacoco/"
+          retention-days: 7
+          if-no-files-found: ignore
+
+  ui:
+    name: uiTest tier (Chromium)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@77dd5b2ce225ea11469928ac317850245a74ae78 # v6.2.0
+        with:
+          distribution: temurin
+          java-version: ${{ env.JAVA_VERSION }}
+          cache: maven
+      - name: Build and run the uiTest tier
+        run: ./mvnw -B -ntp verify -PuiTest
+      - name: Upload test reports
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: test-reports-ui-tier
+          path: "**/target/surefire-reports/"
+          retention-days: 7
+          if-no-files-found: ignore
+
+  traceability:
+    name: Traceability check
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - name: Install coverage for the script tests
+        run: python3 -m pip install --user coverage==7.6.1
+      - name: Script unit tests (coverage target 95%)
+        run: |
+          python3 -m coverage run --source=scripts --omit='scripts/tests/*' -m unittest discover -s scripts/tests
+          python3 -m coverage report --fail-under=95 -m
+      - name: Every requirement ID has a row and a valid verification (WR-1)
+        run: python3 scripts/trace_check.py
