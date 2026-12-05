@@ -15,13 +15,13 @@ Every in-scope requirement ID in `docs/spec/` has one row. *Verification* is a J
 | STK-1 |  |  | planned |
 | STK-2 |  |  | planned |
 | STK-3 |  |  | planned |
-| STK-4 |  |  | planned |
-| STK-5 |  |  | planned |
+| STK-4 | a2a-core: `A2aServerSupport`, `A2aJsonRpcController`, `StageClient`, `StageHandler` (the only module that uses the SDK; versions managed in the parent pom) | com.investmentadvisor.e2e.A2aRoundTripE2eTest#eachAgentServesItsCardWithSkillsAndABearerSecurityScheme; com.investmentadvisor.a2a.StageAgentExecutorTest#passesTheRequestMapToTheHandlerAndRepliesWithItsAnswerAsADataPart | partial |
+| STK-5 | a2a-core; spike tests in e2e-tests, llm-client, orchestrator and a2a-core | com.investmentadvisor.e2e.A2aRoundTripE2eTest#aStageRequestRoundTripsAsAStructuredDataPartToEachAgent; com.investmentadvisor.llm.StubChatModelJsonTest#parsesTheStructuredReplyIntoARecord; com.investmentadvisor.orchestrator.DynamoDbLocalTtlTest#anItemWithATtlAttributeRoundTrips; com.investmentadvisor.a2a.StageAgentExecutorTest#passesTheRequestMapToTheHandlerAndRepliesWithItsAnswerAsADataPart; com.investmentadvisor.e2e.A2aRoundTripE2eTest#theAgentsRunOnSeparateLoopbackPorts | partial |
 | STK-6 |  |  | planned |
 | STK-7 |  |  | planned |
 | C-1 |  |  | planned |
 | C-2 |  |  | planned |
-| C-3 |  |  | planned |
+| C-3 | parent `pom.xml` test tiers (`test.excludedGroups`); e2e stub agents on loopback | com.investmentadvisor.e2e.A2aRoundTripE2eTest#theAgentsRunOnSeparateLoopbackPorts | partial |
 | C-4 |  |  | planned |
 | C-6 |  |  | planned |
 | ARC-1 |  |  | planned |
@@ -30,10 +30,10 @@ Every in-scope requirement ID in `docs/spec/` has one row. *Verification* is a J
 | CON-1 |  |  | planned |
 | CON-2 |  |  | planned |
 | CON-3 |  |  | planned |
-| CON-4 |  |  | planned |
+| CON-4 | a2a-core: `A2aServerSupport#agentCard`, `StageClient`, `StageAgentExecutor` | com.investmentadvisor.e2e.A2aRoundTripE2eTest#aStageRequestRoundTripsAsAStructuredDataPartToEachAgent; com.investmentadvisor.e2e.A2aRoundTripE2eTest#eachAgentServesItsCardWithSkillsAndABearerSecurityScheme; com.investmentadvisor.a2a.AgentSpecTest#keepsAnImmutableCopyOfItsSkillsAndKnowsThem; com.investmentadvisor.e2e.A2aHardeningE2eTest#numbersKeepTheirTypeAndValueBothWays | partial |
 | CON-5 |  |  | planned |
 | CON-6 |  |  | planned |
-| CON-7 |  |  | planned |
+| CON-7 | a2a-core: `StageClient` (timeouts, no retries), `A2aRuntime` (per-call queue cleanup) | com.investmentadvisor.e2e.A2aRoundTripE2eTest#aSlowAgentEndsInAStageTimeoutAfterTheClientTimeout; com.investmentadvisor.e2e.A2aHardeningE2eTest#noEventQueueIsLeftBehindAfterSuccessErrorsAndAbandonedCalls; com.investmentadvisor.a2a.TrackingQueueManagerTest#closesExactlyTheQueuesTheCurrentCallCreatedAndCountsOnlyOpenOnes | partial |
 | CON-8 |  |  | planned |
 | UI-1 |  |  | planned |
 | UI-2 |  |  | planned |
@@ -78,13 +78,13 @@ Every in-scope requirement ID in `docs/spec/` has one row. *Verification* is a J
 | GRD-7 |  |  | planned |
 | GRD-8 |  |  | planned |
 | SEC-1 |  |  | planned |
-| SEC-2 |  |  | planned |
+| SEC-2 | a2a-core: `ServiceTokenFilter`, `RequestSizeLimitFilter`, `A2aServerSupport` | com.investmentadvisor.e2e.A2aRoundTripE2eTest#aDirectCallWithoutATokenOrWithTheWrongTokenGets401; com.investmentadvisor.a2a.ServiceTokenFilterTest#rejectsAMissingOrWrongTokenWithABareUnauthorized; com.investmentadvisor.a2a.ServiceTokenFilterTest#failsClosedWhenNoTokenIsConfigured; com.investmentadvisor.a2a.RequestSizeLimitFilterTest#refusesAnOversizedBodyWith413WithoutRunningTheApplication; com.investmentadvisor.e2e.A2aHardeningE2eTest#theRateLimitAnswers429WithRetryAfter; com.investmentadvisor.e2e.A2aHardeningE2eTest#theConcurrencyCapAnswers503WithRetryAfterWhileACallIsInFlight | partial |
 | SEC-3 |  |  | planned |
 | SEC-4 |  |  | planned |
-| SEC-5 |  |  | planned |
+| SEC-5 | a2a-core: `AgentRegistry` | com.investmentadvisor.a2a.AgentRegistryTest#rejectsAnyOtherUrlAtConstruction; com.investmentadvisor.a2a.AgentRegistryTest#servesConfiguredUrlsOnAllowedHosts | partial |
 | SEC-6 |  |  | planned |
 | PRV-1 |  |  | planned |
-| PRV-2 |  |  | planned |
+| PRV-2 | a2a-core: `StageClient`, `StageAgentExecutor`, `A2aJsonRpcController` log skill id, outcome and duration only | com.investmentadvisor.e2e.A2aHardeningE2eTest#noPayloadTextIsLoggedByEitherSide | partial |
 | PRV-3 |  |  | planned |
 | PRV-4 |  |  | planned |
 | PRV-5 |  |  | planned |
@@ -92,13 +92,13 @@ Every in-scope requirement ID in `docs/spec/` has one row. *Verification* is a J
 | PRM-2 |  |  | planned |
 | PLN-1 |  |  | planned |
 | PLN-2 |  |  | planned |
-| DAT-1 |  |  | planned |
+| DAT-1 | (spike only) orchestrator test writes `pk`, `sk`, `schemaVersion`, `ttl` | com.investmentadvisor.orchestrator.DynamoDbLocalTtlTest#anItemWithATtlAttributeRoundTrips | partial |
 | DAT-2 |  |  | planned |
 | DAT-3 |  |  | planned |
-| DAT-4 |  |  | planned |
+| DAT-4 | (spike only) orchestrator test writes a numeric `ttl` and reads it back; no waiting for expiry | com.investmentadvisor.orchestrator.DynamoDbLocalTtlTest#anItemWithATtlAttributeRoundTrips | partial |
 | DAT-5 |  |  | planned |
 | TST-1 |  |  | planned |
-| TST-2 |  |  | planned |
+| TST-2 | (spike only) stub `ChatModel` in the llm-client test | com.investmentadvisor.llm.StubChatModelJsonTest#parsesTheStructuredReplyIntoARecord; com.investmentadvisor.e2e.A2aRoundTripE2eTest#aSlowAgentEndsInAStageTimeoutAfterTheClientTimeout | partial |
 | TST-3 |  |  | planned |
 | TST-4 |  |  | planned |
 | TST-5 |  |  | planned |
