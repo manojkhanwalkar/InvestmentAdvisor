@@ -42,7 +42,7 @@
         <langchain4j.version>1.24.1</langchain4j.version>
         <!-- STK-4 / Q10: A2A protocol 1.0 through a2a-java-sdk. Only a2a-core may depend on it. -->
         <a2a-java-sdk.version>1.5.1.Final</a2a-java-sdk.version>
-        <aws-sdk.version>2.59.15</aws-sdk.version>
+        <aws-sdk.version>2.60.2</aws-sdk.version>
         <jacoco.version>0.8.16</jacoco.version>
         <dynamodb-local.image>amazon/dynamodb-local:3.3.2</dynamodb-local.image>
 
